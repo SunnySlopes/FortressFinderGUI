@@ -30,6 +30,7 @@ public class FortressSearchRunner {
             int minLong,
             int minShort,
             int minHeight,
+            boolean skipBiomeFilter,
             int threadCount) {
     }
 
@@ -326,6 +327,7 @@ public class FortressSearchRunner {
                     params.minLong(),
                     minShort,
                     params.minHeight(),
+                    params.skipBiomeFilter(),
                     threads);
 
             if (raw != null && resultCallback != null) {

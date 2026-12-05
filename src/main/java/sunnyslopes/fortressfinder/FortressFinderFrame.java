@@ -89,6 +89,7 @@ public class FortressFinderFrame extends JFrame {
     private JTextField searchThreadCountField;
     private JComboBox<String> searchModeCombo;
     private JComboBox<String> searchCrossFilterCombo;
+    private JCheckBox searchSkipBiomeCheck;
     private JTextField searchMinLongField;
     private JTextField searchMinShortField;
     private JTextField searchMinHeightField;
@@ -126,6 +127,7 @@ public class FortressFinderFrame extends JFrame {
     private int lastSearchMode = FortressFinderBridge.MODE_SPAN;
     private int lastSearchMc = FortressFinderBridge.MC_26_3;
     private int lastSearchCrossFilter = FortressFinderBridge.CROSS_FILTER_ALL;
+    private boolean lastSearchSkipBiome = false;
     private int lastSearchMinLong = DEFAULT_SPAN_EDGE;
     private int lastSearchMinShort = DEFAULT_SPAN_EDGE;
     private int lastSearchMinHeight = DEFAULT_SPAN_HEIGHT;
@@ -156,6 +158,7 @@ public class FortressFinderFrame extends JFrame {
     private JTextField listSearchThreadCountField;
     private JComboBox<String> listSearchModeCombo;
     private JComboBox<String> listCrossFilterCombo;
+    private JCheckBox listSkipBiomeCheck;
     private JTextField listMinLongField;
     private JTextField listMinShortField;
     private JTextField listMinHeightField;
@@ -194,6 +197,7 @@ public class FortressFinderFrame extends JFrame {
     private int lastListSearchMode = FortressFinderBridge.MODE_SPAN;
     private int lastListSearchMc = FortressFinderBridge.MC_26_3;
     private int lastListSearchCrossFilter = FortressFinderBridge.CROSS_FILTER_ALL;
+    private boolean lastListSearchSkipBiome = false;
     private int lastListSearchMinLong = DEFAULT_SPAN_EDGE;
     private int lastListSearchMinShort = DEFAULT_SPAN_EDGE;
     private int lastListSearchMinHeight = DEFAULT_SPAN_HEIGHT;
@@ -346,6 +350,17 @@ public class FortressFinderFrame extends JFrame {
         searchCrossFilterLabel.setFont(getLoadedFont());
         addLabelFieldRow(inputPanel, gbc, row++, searchCrossFilterLabel, searchCrossFilterCombo = createCrossFilterCombo());
 
+        searchSkipBiomeCheck = new JCheckBox(getString("label.skipBiomeFilter"));
+        searchSkipBiomeCheck.setFont(getLoadedFont());
+        searchSkipBiomeCheck.setSelected(false);
+        gbc.gridx = 0;
+        gbc.gridy = row++;
+        gbc.gridwidth = 2;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.weightx = 1.0;
+        inputPanel.add(searchSkipBiomeCheck, gbc);
+        gbc.gridwidth = 1;
+
         searchMinLongLabel = new JLabel(getString("label.minLong"));
         searchMinLongLabel.setFont(getLoadedFont());
         searchMinLongField = new JTextField(String.valueOf(DEFAULT_SPAN_EDGE), 20);
@@ -381,11 +396,11 @@ public class FortressFinderFrame extends JFrame {
         addLabelFieldRow(inputPanel, gbc, row++, searchMcVersionLabel, searchMcVersionCombo = createMcVersionCombo());
         searchModeCombo.addActionListener(e -> {
             if (searchModeCombo.isEnabled()) {
-                applyModeDependentControls(searchModeCombo, searchCrossFilterCombo,
+                applyModeDependentControls(searchModeCombo, searchCrossFilterCombo, searchSkipBiomeCheck,
                         searchMinLongField, searchMinShortField, searchMinHeightField, true);
             }
         });
-        applyModeDependentControls(searchModeCombo, searchCrossFilterCombo,
+        applyModeDependentControls(searchModeCombo, searchCrossFilterCombo, searchSkipBiomeCheck,
                 searchMinLongField, searchMinShortField, searchMinHeightField, true);
 
         // MinX 输入
@@ -604,6 +619,9 @@ public class FortressFinderFrame extends JFrame {
 
     // 添加搜索参数监听器，检测参数变化（不包括线程数）
     private void addSearchParameterListeners() {
+        if (searchSkipBiomeCheck != null) {
+            searchSkipBiomeCheck.addActionListener(e -> checkSearchParameterChange());
+        }
         // 种子变化监听（在已有监听器基础上添加检查）
         searchSeedField.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
             public void changedUpdate(javax.swing.event.DocumentEvent e) {
@@ -699,6 +717,7 @@ public class FortressFinderFrame extends JFrame {
             int mode = getModeFromCombo(searchModeCombo);
             int mc = getMcFromCombo(searchMcVersionCombo);
             int crossFilter = getCrossFilterFromCombo(searchCrossFilterCombo);
+            boolean skipBiome = searchSkipBiomeCheck != null && searchSkipBiomeCheck.isSelected();
             int minLong = parseSpanEdge(searchMinLongField);
             int minShort = parseSpanEdge(searchMinShortField);
             int minHeight = parseSpanHeight(searchMinHeightField);
@@ -706,6 +725,7 @@ public class FortressFinderFrame extends JFrame {
             if (seed != lastSearchSeed || minX != lastSearchMinX ||
                     maxX != lastSearchMaxX || minZ != lastSearchMinZ || maxZ != lastSearchMaxZ ||
                     mode != lastSearchMode || mc != lastSearchMc || crossFilter != lastSearchCrossFilter ||
+                    skipBiome != lastSearchSkipBiome ||
                     minLong != lastSearchMinLong || minShort != lastSearchMinShort
                     || minHeight != lastSearchMinHeight) {
                 if (fortressRunner != null) {
@@ -903,7 +923,7 @@ public class FortressFinderFrame extends JFrame {
 
     private FortressSearchRunner.FortressSearchParams buildSearchParams(
             long seed, int minX, int maxX, int minZ, int maxZ,
-            JComboBox<String> modeCombo, JComboBox<String> crossCombo,
+            JComboBox<String> modeCombo, JComboBox<String> crossCombo, JCheckBox skipBiomeCheck,
             JTextField minLongField, JTextField minShortField, JTextField minHeightField,
             JComboBox<String> mcCombo, int threadCount) {
         return new FortressSearchRunner.FortressSearchParams(
@@ -918,10 +938,12 @@ public class FortressFinderFrame extends JFrame {
                 parseSpanEdge(minLongField),
                 parseSpanEdge(minShortField),
                 parseSpanHeight(minHeightField),
+                skipBiomeCheck != null && skipBiomeCheck.isSelected(),
                 threadCount);
     }
 
     private void applyModeDependentControls(JComboBox<String> modeCombo, JComboBox<String> crossCombo,
+            JCheckBox skipBiomeCheck,
             JTextField minLongField, JTextField minShortField, JTextField minHeightField,
             boolean parentEnabled) {
         if (modeCombo == null || crossCombo == null || minLongField == null || minShortField == null
@@ -930,6 +952,7 @@ public class FortressFinderFrame extends JFrame {
         }
         if (!parentEnabled) {
             crossCombo.setEnabled(false);
+            if (skipBiomeCheck != null) skipBiomeCheck.setEnabled(false);
             minLongField.setEnabled(false);
             minShortField.setEnabled(false);
             minHeightField.setEnabled(false);
@@ -937,6 +960,7 @@ public class FortressFinderFrame extends JFrame {
         }
         boolean spanMode = getModeFromCombo(modeCombo) == FortressFinderBridge.MODE_SPAN;
         crossCombo.setEnabled(!spanMode);
+        if (skipBiomeCheck != null) skipBiomeCheck.setEnabled(!spanMode);
         minLongField.setEnabled(spanMode);
         minShortField.setEnabled(spanMode);
         minHeightField.setEnabled(spanMode);
@@ -953,7 +977,7 @@ public class FortressFinderFrame extends JFrame {
     private void setSearchParamControlsEnabled(boolean enabled) {
         if (searchModeCombo != null) searchModeCombo.setEnabled(enabled);
         if (searchMcVersionCombo != null) searchMcVersionCombo.setEnabled(enabled);
-        applyModeDependentControls(searchModeCombo, searchCrossFilterCombo,
+        applyModeDependentControls(searchModeCombo, searchCrossFilterCombo, searchSkipBiomeCheck,
                 searchMinLongField, searchMinShortField, searchMinHeightField, enabled);
         setBoundaryButtonsEnabled(searchBoundaryButtons, enabled);
     }
@@ -961,7 +985,7 @@ public class FortressFinderFrame extends JFrame {
     private void setListParamControlsEnabled(boolean enabled) {
         if (listSearchModeCombo != null) listSearchModeCombo.setEnabled(enabled);
         if (listMcVersionCombo != null) listMcVersionCombo.setEnabled(enabled);
-        applyModeDependentControls(listSearchModeCombo, listCrossFilterCombo,
+        applyModeDependentControls(listSearchModeCombo, listCrossFilterCombo, listSkipBiomeCheck,
                 listMinLongField, listMinShortField, listMinHeightField, enabled);
         setBoundaryButtonsEnabled(listBoundaryButtons, enabled);
     }
@@ -1446,6 +1470,7 @@ public class FortressFinderFrame extends JFrame {
             lastSearchMode = getModeFromCombo(searchModeCombo);
             lastSearchMc = getMcFromCombo(searchMcVersionCombo);
             lastSearchCrossFilter = getCrossFilterFromCombo(searchCrossFilterCombo);
+            lastSearchSkipBiome = searchSkipBiomeCheck != null && searchSkipBiomeCheck.isSelected();
             lastSearchMinLong = parseSpanEdge(searchMinLongField);
             lastSearchMinShort = parseSpanEdge(searchMinShortField);
             lastSearchMinHeight = parseSpanHeight(searchMinHeightField);
@@ -1476,7 +1501,7 @@ public class FortressFinderFrame extends JFrame {
             fortressRunner = new FortressSearchRunner();
             FortressSearchRunner.FortressSearchParams params = buildSearchParams(
                     seed, minX, maxX, minZ, maxZ,
-                    searchModeCombo, searchCrossFilterCombo,
+                    searchModeCombo, searchCrossFilterCombo, searchSkipBiomeCheck,
                     searchMinLongField, searchMinShortField, searchMinHeightField,
                     searchMcVersionCombo, threadCount);
             fortressRunner.startFortressSearch(params,
@@ -1581,6 +1606,17 @@ public class FortressFinderFrame extends JFrame {
         listSearchCrossFilterLabel.setFont(getLoadedFont());
         addLabelFieldRow(inputPanel, gbc, listRow++, listSearchCrossFilterLabel, listCrossFilterCombo = createCrossFilterCombo());
 
+        listSkipBiomeCheck = new JCheckBox(getString("label.skipBiomeFilter"));
+        listSkipBiomeCheck.setFont(getLoadedFont());
+        listSkipBiomeCheck.setSelected(false);
+        gbc.gridx = 0;
+        gbc.gridy = listRow++;
+        gbc.gridwidth = 2;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.weightx = 1.0;
+        inputPanel.add(listSkipBiomeCheck, gbc);
+        gbc.gridwidth = 1;
+
         listSearchMinLongLabel = new JLabel(getString("label.minLong"));
         listSearchMinLongLabel.setFont(getLoadedFont());
         listMinLongField = new JTextField(String.valueOf(DEFAULT_SPAN_EDGE), 20);
@@ -1616,11 +1652,11 @@ public class FortressFinderFrame extends JFrame {
         addLabelFieldRow(inputPanel, gbc, listRow++, listSearchMcVersionLabel, listMcVersionCombo = createMcVersionCombo());
         listSearchModeCombo.addActionListener(e -> {
             if (listSearchModeCombo.isEnabled()) {
-                applyModeDependentControls(listSearchModeCombo, listCrossFilterCombo,
+                applyModeDependentControls(listSearchModeCombo, listCrossFilterCombo, listSkipBiomeCheck,
                         listMinLongField, listMinShortField, listMinHeightField, true);
             }
         });
-        applyModeDependentControls(listSearchModeCombo, listCrossFilterCombo,
+        applyModeDependentControls(listSearchModeCombo, listCrossFilterCombo, listSkipBiomeCheck,
                 listMinLongField, listMinShortField, listMinHeightField, true);
 
         // MinX 输入
@@ -2176,6 +2212,7 @@ public class FortressFinderFrame extends JFrame {
         }
         if (searchModeLabel != null) searchModeLabel.setText(getString("label.searchMode"));
         if (searchCrossFilterLabel != null) searchCrossFilterLabel.setText(getString("label.crossFilter"));
+        if (searchSkipBiomeCheck != null) searchSkipBiomeCheck.setText(getString("label.skipBiomeFilter"));
         if (searchMinLongLabel != null) searchMinLongLabel.setText(getString("label.minLong"));
         if (searchMinShortLabel != null) searchMinShortLabel.setText(getString("label.minShort"));
         if (searchMinHeightLabel != null) searchMinHeightLabel.setText(getString("label.minHeight"));
@@ -2185,7 +2222,7 @@ public class FortressFinderFrame extends JFrame {
                 getString("filter.double"), getString("filter.triple"), getString("filter.quad")
         });
         refreshComboItems(searchMcVersionCombo, mcVersionLabels());
-        applyModeDependentControls(searchModeCombo, searchCrossFilterCombo,
+        applyModeDependentControls(searchModeCombo, searchCrossFilterCombo, searchSkipBiomeCheck,
                 searchMinLongField, searchMinShortField, searchMinHeightField,
                 searchModeCombo != null && searchModeCombo.isEnabled());
         if (searchMinXLabel != null) {
@@ -2279,6 +2316,7 @@ public class FortressFinderFrame extends JFrame {
         }
         if (listSearchModeLabel != null) listSearchModeLabel.setText(getString("label.searchMode"));
         if (listSearchCrossFilterLabel != null) listSearchCrossFilterLabel.setText(getString("label.crossFilter"));
+        if (listSkipBiomeCheck != null) listSkipBiomeCheck.setText(getString("label.skipBiomeFilter"));
         if (listSearchMinLongLabel != null) listSearchMinLongLabel.setText(getString("label.minLong"));
         if (listSearchMinShortLabel != null) listSearchMinShortLabel.setText(getString("label.minShort"));
         if (listSearchMinHeightLabel != null) listSearchMinHeightLabel.setText(getString("label.minHeight"));
@@ -2288,7 +2326,7 @@ public class FortressFinderFrame extends JFrame {
                 getString("filter.double"), getString("filter.triple"), getString("filter.quad")
         });
         refreshComboItems(listMcVersionCombo, mcVersionLabels());
-        applyModeDependentControls(listSearchModeCombo, listCrossFilterCombo,
+        applyModeDependentControls(listSearchModeCombo, listCrossFilterCombo, listSkipBiomeCheck,
                 listMinLongField, listMinShortField, listMinHeightField,
                 listSearchModeCombo != null && listSearchModeCombo.isEnabled());
 
@@ -2365,6 +2403,9 @@ public class FortressFinderFrame extends JFrame {
         }
         if (listCrossFilterCombo != null) {
             listCrossFilterCombo.addActionListener(e -> checkListSearchParameterChange());
+        }
+        if (listSkipBiomeCheck != null) {
+            listSkipBiomeCheck.addActionListener(e -> checkListSearchParameterChange());
         }
         if (listMcVersionCombo != null) {
             listMcVersionCombo.addActionListener(e -> checkListSearchParameterChange());
@@ -2444,12 +2485,14 @@ public class FortressFinderFrame extends JFrame {
             int mode = getModeFromCombo(listSearchModeCombo);
             int mc = getMcFromCombo(listMcVersionCombo);
             int crossFilter = getCrossFilterFromCombo(listCrossFilterCombo);
+            boolean skipBiome = listSkipBiomeCheck != null && listSkipBiomeCheck.isSelected();
             int minLong = parseSpanEdge(listMinLongField);
             int minShort = parseSpanEdge(listMinShortField);
             int minHeight = parseSpanHeight(listMinHeightField);
 
             if (minX != lastListSearchMinX || maxX != lastListSearchMaxX || minZ != lastListSearchMinZ || maxZ != lastListSearchMaxZ
                     || mode != lastListSearchMode || mc != lastListSearchMc || crossFilter != lastListSearchCrossFilter
+                    || skipBiome != lastListSearchSkipBiome
                     || minLong != lastListSearchMinLong || minShort != lastListSearchMinShort
                     || minHeight != lastListSearchMinHeight) {
                 if (listFortressRunner != null) listFortressRunner.stop();
@@ -2700,6 +2743,7 @@ public class FortressFinderFrame extends JFrame {
             lastListSearchMode = getModeFromCombo(listSearchModeCombo);
             lastListSearchMc = getMcFromCombo(listMcVersionCombo);
             lastListSearchCrossFilter = getCrossFilterFromCombo(listCrossFilterCombo);
+            lastListSearchSkipBiome = listSkipBiomeCheck != null && listSkipBiomeCheck.isSelected();
             lastListSearchMinLong = parseSpanEdge(listMinLongField);
             lastListSearchMinShort = parseSpanEdge(listMinShortField);
             lastListSearchMinHeight = parseSpanHeight(listMinHeightField);
@@ -2731,7 +2775,7 @@ public class FortressFinderFrame extends JFrame {
 
             final FortressSearchRunner.FortressSearchParams listParams = buildSearchParams(
                     0, minX, maxX, minZ, maxZ,
-                    listSearchModeCombo, listCrossFilterCombo,
+                    listSearchModeCombo, listCrossFilterCombo, listSkipBiomeCheck,
                     listMinLongField, listMinShortField, listMinHeightField,
                     listMcVersionCombo, threadCount);
             // Multi-seed: parallelize across seeds; each seed always uses 1 native thread.
@@ -2824,7 +2868,7 @@ public class FortressFinderFrame extends JFrame {
                                             listParams.mode(), seed, minX, maxX, minZ, maxZ,
                                             listParams.mc(), listParams.crossFilter(),
                                             listParams.minLong(), listParams.minShort(),
-                                            listParams.minHeight(), 1);
+                                            listParams.minHeight(), listParams.skipBiomeFilter(), 1);
                             try {
                                 boolean seedFinished = runListSeedSearch(
                                         runner, seedParams, seedResultCallback, seed);

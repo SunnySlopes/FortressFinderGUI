@@ -188,6 +188,7 @@ public final class FortressFinderBridge {
             int minLong,
             int minShort,
             int minHeight,
+            boolean skipBiomeFilter,
             int numThreads);
 
     /** @return [current, total, phase1, status] or null */
